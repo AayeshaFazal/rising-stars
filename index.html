@@ -12,39 +12,112 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..800&display=swap" rel="stylesheet">
 <style>
   html, body { margin: 0; height: 100%; background: #03160C; overflow: hidden; }
   iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #03160C; }
-  .splash { position: fixed; inset: 0; display: grid; place-items: center; z-index: 2; transition: opacity .4s ease;
+  /* The opening screen. It matches the app's own crest screen exactly, so nothing jumps when the app takes over. */
+  .door { position: fixed; inset: 0; z-index: 2; transition: opacity .35s ease;
     background: radial-gradient(90% 55% at 50% 0%, rgba(255,255,255,.10), transparent 70%), radial-gradient(140% 90% at 50% -10%, #2C6A48 0%, #0B4D2A 48%, #03160C 100%); }
-  .splash img { width: 58vw; max-width: 240px; filter: drop-shadow(0 16px 30px rgba(0,0,0,.5)); animation: breathe 3s ease-in-out infinite; }
-  .splash p { position: absolute; bottom: 48px; left: 24px; right: 24px; text-align: center; color: rgba(255,255,255,.7); font: 15px/1.4 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  .door button { position: absolute; inset: 0; width: 100%; display: flex; align-items: center; justify-content: center;
+    background: none; border: 0; padding: 0; margin: 0; color: inherit; font: inherit; cursor: default; -webkit-tap-highlight-color: transparent; }
+  .door.ready button { cursor: pointer; }
+  .crest { position: relative; display: grid; place-items: center; }
+  .crest::before { content: ""; position: absolute; width: 150%; aspect-ratio: 1; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,255,255,.18) 0%, rgba(255,255,255,.05) 38%, transparent 66%); }
+  .crest img { position: relative; display: block; width: min(62vw, 270px); height: auto; aspect-ratio: 1; border-radius: 50%;
+    filter: drop-shadow(0 18px 30px rgba(0,0,0,.55)) drop-shadow(0 3px 6px rgba(0,0,0,.3)); }
+  .foot { position: absolute; left: 24px; right: 24px; bottom: calc(44px + env(safe-area-inset-bottom)); height: 20px;
+    display: grid; place-items: center; font: 13px/20px "Archivo", "Helvetica Neue", Arial, sans-serif; color: rgba(255,255,255,.7); text-align: center; }
+  .foot > * { grid-area: 1 / 1; transition: opacity .5s ease; }
+  .line { width: 64px; height: 2px; border-radius: 2px; overflow: hidden; background: rgba(255,255,255,.12); position: relative; }
+  .line::after { content: ""; position: absolute; inset: 0; width: 40%; border-radius: 2px; background: rgba(255,233,166,.7); animation: line 1.6s ease-in-out infinite; }
+  @keyframes line { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+  .tap { opacity: 0; letter-spacing: 2px; text-transform: uppercase; color: #FFE9A6; }
+  .door.ready .tap { opacity: .75; }
+  .door.ready .line, .door.slow .line { opacity: 0; }
+  .msg { opacity: 0; font-size: 14px; }
+  .door.slow .msg { opacity: 1; }
+  .door.ready .msg { opacity: 0; }
   .gone { opacity: 0; pointer-events: none; }
-  @keyframes breathe { 50% { transform: scale(1.03); } }
-  @media (prefers-reduced-motion: reduce) { .splash img { animation: none; } }
+  @media (min-width: 560px) { .door button { max-width: 460px; left: 50%; margin-left: -230px; } }
+  @media (prefers-reduced-motion: reduce) { .line::after { animation: none; width: 100%; opacity: .4; } }
 </style>
 </head>
 <body>
-<div class="splash" id="splash"><img src="crest.png" alt="Rising Stars FC"><p id="msg"></p></div>
+<div class="door" id="door">
+  <button id="enter" aria-label="Enter" disabled>
+    <span class="crest"><img src="crest.png" alt="Rising Stars FC"></span>
+    <span class="foot"><span class="line" aria-hidden="true"></span><span class="tap">Tap to enter</span><span class="msg" id="msg" role="status"></span></span>
+  </button>
+</div>
 <script>
   // Paste your web app link between the quotes. It is the "Web app URL" from Apps Script, ending in /exec.
-  var APP_URL = 'https://script.google.com/macros/s/AKfycbwbqd5nFF_wKRdftV8Ht2OM5roYyKW4alL2Jfc-c_EkIsS86vy43MOjNfDVVnB0WmVlrw/exec';
+  var APP_URL = 'PASTE_YOUR_WEB_APP_URL_HERE';
 
   (function () {
-    var splash = document.getElementById('splash'), msg = document.getElementById('msg');
+    var door = document.getElementById('door'), enter = document.getElementById('enter'), msg = document.getElementById('msg');
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
     if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(APP_URL)) {
-      msg.textContent = 'Almost there: paste the app link into index.html on GitHub.';
+      msg.textContent = 'Almost there: paste the app link into index.html on GitHub.'; door.classList.add('slow');
       return;
     }
+    // Only the app's own pages (served by Google) may talk to this page.
+    var APP_ORIGIN = /^https:\/\/[a-z0-9.-]+\.googleusercontent\.com$/;
+    var app = null, appOrigin = '', ready = false, heard = false;
+
     var frame = document.createElement('iframe');
     frame.title = 'Rising Stars FC';
     frame.allow = 'camera; fullscreen; clipboard-write';
     frame.src = APP_URL;
-    frame.addEventListener('load', function () { setTimeout(function () { splash.classList.add('gone'); }, 350); });
     document.body.appendChild(frame);
-    // If the connection is slow, say so instead of leaving a silent splash.
-    setTimeout(function () { if (!splash.classList.contains('gone')) msg.textContent = 'Still loading. Check your connection.'; }, 12000);
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+
+    function hideDoor() { door.classList.add('gone'); setTimeout(function () { door.style.display = 'none'; }, 400); }
+    function send(m) { if (app) { try { app.postMessage(m, appOrigin); } catch (e) { /* app reloading */ } } }
+
+    enter.addEventListener('click', function () {
+      if (!ready) return;
+      send({ rs: 'enter' });
+      hideDoor();
+    });
+
+    /* The phone's back button. The app tells us how deep it is; we keep one history step per level,
+       and when back is pressed we ask the app to step back. At the crest there are no steps left,
+       so back leaves the app as usual. */
+    var depth = 0, skip = 0;
+    try { history.replaceState({ rs: 0 }, ''); } catch (e) {}
+    function sync(want) {
+      want = Math.max(0, Math.min(12, want | 0));
+      if (want > depth) { while (depth < want) { depth++; history.pushState({ rs: depth }, ''); } }
+      else if (want < depth) { skip++; var n = want - depth; depth = want; history.go(n); }
+    }
+    window.addEventListener('popstate', function (e) {
+      var at = (e.state && e.state.rs) || 0;
+      if (skip) { skip--; depth = at; return; }
+      depth = at;
+      send({ rs: 'back' });
+    });
+
+    window.addEventListener('message', function (e) {
+      var m = e.data;
+      if (!m || typeof m !== 'object' || !m.rs || !APP_ORIGIN.test(e.origin)) return;
+      if (m.rs === 'hello') {
+        app = e.source; appOrigin = e.origin; heard = true;
+        send({ rs: 'wrapper' });
+      } else if (e.source !== app) return;
+      else if (m.rs === 'ready') {
+        ready = true; enter.disabled = false; door.classList.remove('slow'); door.classList.add('ready');
+      } else if (m.rs === 'depth') sync(m.depth);
+    });
+
+    // An older copy of the app never says hello: then just show it once it has loaded.
+    frame.addEventListener('load', function () { setTimeout(function () { if (!heard) hideDoor(); }, 10000); });
+    setTimeout(function () {
+      if (!ready && door.style.display !== 'none') { msg.textContent = 'Still loading. Check your connection.'; door.classList.add('slow'); }
+    }, 15000);
   })();
 </script>
 </body>

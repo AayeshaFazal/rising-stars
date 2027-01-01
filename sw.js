@@ -1,6 +1,6 @@
 // Keeps the front door (crest, icons, this page) on the phone so it opens instantly.
 // The club app itself always loads fresh from Google.
-var CACHE = 'rising-stars-v1';
+var CACHE = 'rising-stars-v2';
 var FILES = ['./', 'index.html', 'manifest.webmanifest', 'crest.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); })); self.skipWaiting(); });
 self.addEventListener('activate', function (e) {
