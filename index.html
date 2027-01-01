@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rising Stars FC</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B4D2A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Rising Stars">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  html, body { margin: 0; height: 100%; background: #03160C; overflow: hidden; }
+  iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: #03160C; }
+  .splash { position: fixed; inset: 0; display: grid; place-items: center; z-index: 2; transition: opacity .4s ease;
+    background: radial-gradient(90% 55% at 50% 0%, rgba(255,255,255,.10), transparent 70%), radial-gradient(140% 90% at 50% -10%, #2C6A48 0%, #0B4D2A 48%, #03160C 100%); }
+  .splash img { width: 58vw; max-width: 240px; filter: drop-shadow(0 16px 30px rgba(0,0,0,.5)); animation: breathe 3s ease-in-out infinite; }
+  .splash p { position: absolute; bottom: 48px; left: 24px; right: 24px; text-align: center; color: rgba(255,255,255,.7); font: 15px/1.4 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  .gone { opacity: 0; pointer-events: none; }
+  @keyframes breathe { 50% { transform: scale(1.03); } }
+  @media (prefers-reduced-motion: reduce) { .splash img { animation: none; } }
+</style>
+</head>
+<body>
+<div class="splash" id="splash"><img src="crest.png" alt="Rising Stars FC"><p id="msg"></p></div>
+<script>
+  // Paste your web app link between the quotes. It is the "Web app URL" from Apps Script, ending in /exec.
+  var APP_URL = 'PASTE_YOUR_WEB_APP_URL_HERE';
+
+  (function () {
+    var splash = document.getElementById('splash'), msg = document.getElementById('msg');
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(APP_URL)) {
+      msg.textContent = 'Almost there: paste the app link into index.html on GitHub.';
+      return;
+    }
+    var frame = document.createElement('iframe');
+    frame.title = 'Rising Stars FC';
+    frame.allow = 'camera; fullscreen; clipboard-write';
+    frame.src = APP_URL;
+    frame.addEventListener('load', function () { setTimeout(function () { splash.classList.add('gone'); }, 350); });
+    document.body.appendChild(frame);
+    // If the connection is slow, say so instead of leaving a silent splash.
+    setTimeout(function () { if (!splash.classList.contains('gone')) msg.textContent = 'Still loading. Check your connection.'; }, 12000);
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+  })();
+</script>
+</body>
+</html>
